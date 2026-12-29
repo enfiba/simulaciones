@@ -1,0 +1,228 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Simulador Teleférico Arequipa</title>
+<meta name="claude:search" content="Modelo dinámico de sensibilidad para un teleférico urbano de 10 km en Arequipa. Se mueven CAPEX, OPEX, pasajeros, tasa de descuento, años y tarifa, y se calculan la tarifa de equilibrio por viaje y el VAN, con curva, tornado, mapa de calor y flujo de caja.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: panel de controles a la izquierda, resultados y gráficos a la derecha; una columna en móvil */
+:root{--bg:#f3f5f6;--surface:#fff;--fg:#17222b;--muted:#5a6873;--line:#dde3e7;--accent:#0f6b6e;--on-accent:#fff;
+--s1:#257de0;--s2:#f47230;--neg:#ec4647;--mid:#eceeef;--band:#0f6b6e1a;
+--head:'Space Grotesk',system-ui,sans-serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101518;--surface:#191f23;--fg:#e8eef1;--muted:#98a6af;--line:#2d373d;--accent:#5cc3c0;--on-accent:#08201f;--s1:#338ced;--s2:#e76624;--neg:#eb6263;--mid:#2b3236;--band:#5cc3c022;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101518;--surface:#191f23;--fg:#e8eef1;--muted:#98a6af;--line:#2d373d;--accent:#5cc3c0;--on-accent:#08201f;--s1:#338ced;--s2:#e76624;--neg:#eb6263;--mid:#2b3236;--band:#5cc3c022;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 26px/1.2 var(--head);margin:0 0 4px;text-wrap:balance}
+h2{font:600 16px var(--head);margin:0 0 4px}
+p{margin:0 0 8px}.muted{color:var(--muted)}small{color:var(--muted)}
+.grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ctl{margin:10px 0}.ctl label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ctl input[type=number]{width:92px;font:inherit;text-align:right;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+#panel h3:first-child{border:0;margin:0;padding:0}
+h3{font:600 12px var(--head);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:16px 0 0;border-top:1px solid var(--line);padding-top:10px}
+button{font:inherit;cursor:pointer;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 10px}
+button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.kpi b{display:block;font:700 24px var(--head);font-variant-numeric:tabular-nums}
+.kpi.main{border-color:var(--accent);border-width:2px}
+.verdict{font-weight:600}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--muted);font:11px var(--body)}
+svg .v{fill:var(--fg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+#heat{border-collapse:separate;border-spacing:2px;min-width:520px}
+#heat td{padding:0;border:0}#heat th{border:0;text-align:center;font-weight:500;color:var(--muted);font-size:12px}
+#heat button{width:100%;border:0;border-radius:4px;padding:7px 2px;text-align:center;font-size:12px}
+#heat button.cur{outline:2px solid var(--fg)}
+#tip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);padding:5px 8px;border-radius:5px;font-size:12px;z-index:20;max-width:240px}
+summary{cursor:pointer;font:600 15px var(--head)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Simulador de tarifa y VAN: teleférico de 10 km en Arequipa</h1>
+<p class="muted">Análisis de sensibilidad dinámico. Cifras en soles. CAPEX y OPEX son egresos y se ingresan como montos positivos. El modelo está calibrado con sus dos casos de equilibrio.</p>
+<div class="row" id="scen" role="group" aria-label="Escenarios"><span class="muted">Casos:</span></div>
+
+<div class="grid">
+<div class="card" id="panel"></div>
+<div class="col">
+  <div class="kpis">
+    <div class="card kpi main"><span>Tarifa de equilibrio (VAN = 0)</span><b id="kP"></b><small id="kPs"></small></div>
+    <div class="card kpi main"><span>VAN financiero con tarifa elegida</span><b id="kV"></b><small id="kVs"></small></div>
+    <div class="card kpi"><span>Tarifa que cubre solo el OPEX</span><b id="kO"></b><small id="kOs"></small></div>
+    <div class="card kpi"><span>TIR con tarifa elegida</span><b id="kT"></b><small id="kTs"></small></div>
+  </div>
+  <div class="card"><p class="verdict" id="verdict" style="margin:0"></p></div>
+
+  <div class="card"><h2>VAN según la tarifa por viaje</h2>
+    <p class="muted">La franja marca las tarifas de equilibrio dentro de sus rangos de CAPEX y OPEX. El punto es la tarifa elegida.</p><div id="curve"></div></div>
+
+  <div class="card"><div class="row" style="justify-content:space-between"><h2>Qué variable pesa más (tornado)</h2>
+    <div class="row" id="metric" role="group" aria-label="Indicador"><button data-m="P" aria-pressed="true">Tarifa</button><button data-m="V" aria-pressed="false">VAN</button></div></div>
+    <p class="muted">Cada variable cambia por separado; las demás quedan fijas. <span style="color:var(--s1)">■</span> baja <span class="pct"></span> · <span style="color:var(--s2)">■</span> sube <span class="pct"></span></p>
+    <div class="ctl"><label for="var">Variación <span class="pct"></span></label><input type="range" id="var" min="5" max="50" step="5" value="20"></div>
+    <div id="tornado"></div></div>
+
+  <div class="card"><h2 id="heatT"></h2>
+    <p class="muted">Rejilla sobre sus rangos completos de CAPEX y OPEX. Toque una celda para aplicar esa combinación.</p>
+    <div class="scroll"><table id="heat"></table></div></div>
+
+  <div class="card"><h2>Flujo de caja descontado acumulado</h2><p class="muted">Millones de soles, con la tarifa elegida.</p><div id="cum"></div>
+    <details><summary>Ver tabla anual</summary><div class="row" style="margin:8px 0"><button id="copy">Copiar tabla (CSV)</button><small id="copied"></small></div><div class="scroll"><table id="tab"></table></div></details></div>
+
+  <details class="card"><summary>Metodología y supuestos</summary>
+    <p><b>VAN</b> = (tarifa × pasajeros anuales − OPEX) × F − CAPEX, donde F = [1 − (1 + r)<sup>−n</sup>] / r es el factor de anualidad.</p>
+    <p><b>Tarifa de equilibrio</b> (VAN = 0) = (CAPEX + OPEX × F) / (pasajeros anuales × F).</p>
+    <p><b>Calibración:</b> con CAPEX = S/ 647,033,298 y OPEX = S/ 54,391,225 la tarifa es S/ 2.989345478; con CAPEX = S/ 585,298,711 y OPEX = S/ 23,411,948 es S/ 2.06323853. Ambos casos se cumplen con r = 8 %, n = 20 años y 40,240,579 pasajeros al año (unos 110,250 por día en 365 días). El 8 %, los 20 años y los pasajeros se dedujeron de sus cifras: confírmelos.</p>
+    <p><b>Supuestos:</b> el CAPEX es un valor presente en el año 0; el OPEX y la demanda son constantes cada año; la demanda no cambia con la tarifa. El segundo caso usa un CAPEX (S/ 585.3 M) menor que el mínimo del rango indicado (S/ 602.8 M), por eso el control empieza en S/ 585.3 M.</p>
+    <p><b>Límites:</b> es un VAN financiero. No incluye beneficios sociales, impuestos ni financiamiento.</p>
+  </details>
+</div></div></div>
+<div id="tip" hidden></div>
+<script>
+const Q0=(647.033298*.08/(1-Math.pow(1.08,-20))+54.391225)/2.989345478;
+const CMIN=585.298711,CLO=602.84476874,CMAX=916.5119467,OMIN=23.411948,OMAX=54.391225;
+const P=[
+ ['Costos'],
+ ['capex','CAPEX (S/ millones)',CMIN,CMAX,647.033298],
+ ['opex','OPEX anual (S/ millones)',OMIN,OMAX,54.391225],
+ ['Tarifa'],
+ ['fare','Tarifa elegida (S/ por viaje)',1,5,2.5],
+ ['Demanda y finanzas'],
+ ['q','Pasajeros al año (millones)',10,80,Q0],
+ ['r','Tasa de descuento (%)',1,15,8],
+ ['n','Años de operación',10,40,20]];
+const base={},s={};let metric='P';
+const $=id=>document.getElementById(id);
+const f=(x,d=2)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const mm=x=>(x<0?'−':'')+'S/ '+f(Math.abs(x),1)+' M';
+const F=(r,n)=>(1-Math.pow(1+r/100,-n))/(r/100);
+const npv=(o,p)=>(p*o.q-o.opex)*F(o.r,o.n)-o.capex;
+const be=o=>(o.capex/F(o.r,o.n)+o.opex)/o.q;
+function irr(o,p){const a=p*o.q-o.opex;if(a<=0)return null;let lo=-.9,hi=2;
+  for(let i=0;i<80;i++){const m=(lo+hi)/2,v=Math.abs(m)<1e-9?a*o.n-o.capex:a*(1-Math.pow(1+m,-o.n))/m-o.capex;v>0?lo=m:hi=m}return lo}
+
+P.forEach(a=>{
+  if(a.length===1){const h=document.createElement('h3');h.textContent=a[0];$('panel').append(h);return}
+  const [k,l,min,max,v]=a;base[k]=s[k]=v;
+  const d=document.createElement('div');d.className='ctl';
+  d.innerHTML=`<label for="${k}">${l}<input type="number" id="${k}" step="any"></label><input type="range" id="${k}_r" min="${min}" max="${max}" step="any" aria-label="${l}"><small>${f(min,k==='n'?0:2)} a ${f(max,k==='n'?0:2)}</small>`;
+  $('panel').append(d);
+  const num=d.querySelector('[type=number]'),rg=d.querySelector('[type=range]');
+  const set=x=>{if(k==='n')x=Math.round(x);s[k]=Math.min(max,Math.max(min,x));scenMark(null);sync();render()};
+  rg.oninput=()=>set(+rg.value);
+  num.onchange=()=>{const x=parseFloat(num.value);set(isNaN(x)?s[k]:x)};
+});
+function sync(){P.filter(a=>a.length>1).forEach(([k])=>{$(k).value=+s[k].toFixed(3);$(k+'_r').value=s[k]})}
+const SC={'Caso A':{capex:647.033298,opex:54.391225},'Caso B':{capex:585.298711,opex:23.411948},'Mínimos':{capex:CLO,opex:OMIN},'Máximos':{capex:CMAX,opex:OMAX}};
+Object.keys(SC).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.dataset.s=n;b.onclick=()=>{Object.assign(s,base,SC[n]);sync();scenMark(n);render()};$('scen').append(b)});
+function scenMark(n){document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===n))}
+document.querySelectorAll('#metric button').forEach(b=>b.onclick=()=>{metric=b.dataset.m;document.querySelectorAll('#metric button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('var').oninput=render;
+/* tooltip */
+const tip=$('tip');
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');
+  if(!t){tip.hidden=true;return}tip.textContent=t.dataset.tip;tip.hidden=false;
+  tip.style.left=Math.min(e.clientX+12,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px'});
+
+function ticks(a,b,n=5){const raw=(b-a)/n||1,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(x=>x*m).find(x=>x>=raw);const out=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)out.push(+v.toFixed(8));return out}
+function frame(id){const w=Math.max(280,$(id).clientWidth||700);return w}
+
+function lineChart(id,pts,{xl,band,mark,eq,tipf,xfmt}){
+  const W=frame(id),H=260,L=58,R=12,T=14,B=38;
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs);let y0=Math.min(0,...ys),y1=Math.max(0,...ys);const pad=(y1-y0)*.06;y0-=pad;y1+=pad;
+  const X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
+  let g='';
+  if(band)g+=`<rect x="${X(band[0])}" y="${T}" width="${X(band[1])-X(band[0])}" height="${H-T-B}" style="fill:var(--band)"/>`;
+  ticks(y0,y1).forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${f(v,0)}</text>`);
+  ticks(x0,x1,W<500?5:10).forEach(v=>g+=`<text x="${X(v)}" y="${H-B+16}" text-anchor="middle">${xfmt(v)}</text>`);
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--muted)"/><text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${xl}</text><text x="4" y="10">S/ millones</text>`;
+  g+=`<polyline fill="none" style="stroke:var(--s1);stroke-width:2" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+  if(eq!=null&&eq>=x0&&eq<=x1){const right=X(eq)<W-130;g+=`<line x1="${X(eq)}" x2="${X(eq)}" y1="${T}" y2="${H-B}" style="stroke:var(--fg);stroke-dasharray:4 3"/><text class="v" x="${X(eq)+(right?5:-5)}" y="${H-B-8}" text-anchor="${right?'start':'end'}">Equilibrio S/ ${f(eq)}</text>`}
+  if(mark)g+=`<circle cx="${X(mark[0])}" cy="${Y(mark[1])}" r="6" style="fill:var(--s2);stroke:var(--surface);stroke-width:2"/>`;
+  const step=(W-L-R)/(pts.length-1);
+  pts.forEach(p=>g+=`<rect x="${X(p[0])-step/2}" y="${T}" width="${step}" height="${H-T-B}" fill="transparent" data-tip="${tipf(p)}"/>`);
+  $(id).innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+}
+
+function tornado(){
+  const v=+$('var').value/100;document.querySelectorAll('.pct').forEach(e=>e.textContent=f(v*100,0)+' %');
+  const ev=o=>metric==='P'?be(o):npv(o,o.fare);
+  const b=ev(s);
+  const list=[['CAPEX',['capex']],['OPEX',['opex']],['Demanda',['q']],['Tasa de descuento',['r']],['Años de operación',['n']]];
+  if(metric==='V')list.push(['Tarifa elegida',['fare']]);
+  const rows=list.map(([n,ks])=>{const e=m=>{const o={...s};ks.forEach(k=>o[k]=k==='n'?Math.round(o[k]*m):o[k]*m);return ev(o)};return{n,lo:e(1-v),hi:e(1+v)}}).sort((a,c)=>Math.abs(c.hi-c.lo)-Math.abs(a.hi-a.lo));
+  const W=frame('tornado'),L=112,R=8,rh=30,H=rows.length*rh+24;
+  const all=rows.flatMap(r=>[r.lo,r.hi]).concat(b);let a=Math.min(...all),z=Math.max(...all);const pad=(z-a||1)*.2;a-=pad;z+=pad;
+  const X=x=>L+(x-a)/(z-a)*(W-L-R);const lab=x=>metric==='P'?f(x):f(x,0);
+  let g='';
+  rows.forEach((r,i)=>{const y=i*rh+4;g+=`<text class="v" x="0" y="${y+15}">${r.n}</text>`;
+    [['lo','--s1','−'],['hi','--s2','+']].forEach(([k,c,sg])=>{const x=r[k],w=Math.abs(X(x)-X(b));
+      g+=`<rect x="${Math.min(X(x),X(b))}" y="${y}" width="${w}" height="${rh-10}" rx="3" style="fill:var(${c})" data-tip="${r.n} ${sg}${f(v*100,0)} %: ${metric==='P'?'tarifa S/ '+f(x):'VAN '+mm(x)}"/>`});
+    const mn=Math.min(r.lo,r.hi),mx=Math.max(r.lo,r.hi);
+    if(mn<b-1e-9)g+=`<text x="${X(mn)-4}" y="${y+14}" text-anchor="end">${lab(mn)}</text>`;
+    if(mx>b+1e-9)g+=`<text x="${X(mx)+4}" y="${y+14}">${lab(mx)}</text>`;});
+  g+=`<line x1="${X(b)}" x2="${X(b)}" y1="0" y2="${H-20}" style="stroke:var(--fg)"/><text class="v" x="${X(b)}" y="${H-6}" text-anchor="middle">Actual: ${metric==='P'?'S/ '+f(b):mm(b)}</text>`;
+  $('tornado').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+}
+
+
+function heat(){
+  const seq=(a,z)=>Array.from({length:7},(_,i)=>a+(z-a)*i/6),cs=seq(CLO,CMAX),os=seq(OMIN,OMAX);
+  $('heatT').textContent=(metric==='P'?'Tarifa de equilibrio':'VAN (S/ millones)')+' según CAPEX y OPEX';
+  const val=os.map(o=>cs.map(c=>{const q={...s,capex:c,opex:o};return metric==='P'?be(q):npv(q,q.fare)}));
+  const all=val.flat(),mn=Math.min(...all),mx=Math.max(...all),am=Math.max(...all.map(Math.abs))||1;
+  let h='<tr><th>OPEX ↓ CAPEX →</th>'+cs.map(c=>`<th>S/ ${f(c,0)} M</th>`).join('')+'</tr>';
+  os.forEach((o,i)=>{h+=`<tr><th>S/ ${f(o,1)} M</th>`+cs.map((c,j)=>{const x=val[i][j];let pct,col;
+    if(metric==='P'){pct=12+78*(x-mn)/(mx-mn||1);col='var(--s1)'}else{pct=8+82*Math.abs(x)/am;col=x<0?'var(--neg)':'var(--s1)'}
+    const cur=Math.abs(c-s.capex)<.01&&Math.abs(o-s.opex)<.01;
+    return `<td><button class="${cur?'cur':''}" data-c="${c}" data-o="${o}" style="background:color-mix(in srgb,${col} ${pct.toFixed(0)}%,var(--mid));color:${pct>55?'#fff':'var(--fg)'}">${metric==='P'?'S/ '+f(x):f(x,0)}</button></td>`}).join('')+'</tr>'});
+  $('heat').innerHTML=h;
+}
+$('heat').onclick=e=>{const b=e.target.closest('button');if(!b)return;s.capex=+b.dataset.c;s.opex=+b.dataset.o;sync();scenMark(null);render()};
+let csv='';
+function render(){
+  const eq=be(s),op=s.opex/s.q,v=npv(s,s.fare),t=irr(s,s.fare),r=s.r/100,ann=Math.abs(v)/F(s.r,s.n);
+  $('kP').textContent='S/ '+f(eq,3);$('kPs').textContent='exacta: S/ '+eq.toFixed(9)+'; de ello S/ '+f(eq-op,3)+' es CAPEX';
+  $('kV').textContent=mm(v);$('kVs').textContent='con tarifa S/ '+f(s.fare);
+  $('kO').textContent='S/ '+f(op,3);$('kOs').textContent='recupera la operación, no la inversión';
+  $('kT').textContent=t==null?'No definida':f(t*100,1)+' %';$('kTs').textContent='frente a una tasa de descuento de '+f(s.r,2)+' %';
+  $('verdict').textContent=v>=0?`Con S/ ${f(s.fare)} el proyecto recupera inversión y operación. Excedente anual equivalente: ${mm(ann)}.`
+    :`Con S/ ${f(s.fare)} el proyecto no recupera sus costos. Falta un aporte anual equivalente de ${mm(ann)} durante la operación.`;
+  const hi=Math.max(4.5,Math.ceil(Math.max(s.fare,eq)*1.15*2)/2),pts=[];
+  for(let i=0;i<=80;i++){const p=1+(hi-1)*i/80;pts.push([p,npv(s,p)])}
+  lineChart('curve',pts,{xl:'Tarifa por viaje (S/)',band:[be({...s,capex:CLO,opex:OMIN}),Math.min(hi,be({...s,capex:CMAX,opex:OMAX}))].map(x=>Math.max(1,Math.min(hi,x))),mark:[s.fare,v],eq,xfmt:x=>f(x,x%1?1:0),tipf:p=>`Tarifa S/ ${f(p[0])}: VAN ${mm(p[1])}`});
+  let acc=-s.capex;const cum=[[0,acc]],body=[[0,0,0,0,s.capex,-s.capex,acc]];
+  for(let k=1;k<=s.n;k++){const inc=s.fare*s.q,net=inc-s.opex;acc+=net/Math.pow(1+r,k);cum.push([k,acc]);body.push([k,s.q,inc,s.opex,0,net,acc])}
+  lineChart('cum',cum,{xl:'Año',xfmt:x=>f(x,0),tipf:p=>`Año ${p[0]}: ${mm(p[1])}`});
+  const hd=['Año','Pasajeros (millones)','Ingresos','OPEX','CAPEX','Flujo neto','Acumulado descontado'];
+  $('tab').innerHTML='<tr>'+hd.map(h=>`<th>${h}</th>`).join('')+'</tr>'+body.map(a=>'<tr>'+a.map((x,i)=>`<td>${i?f(x,1):x}</td>`).join('')+'</tr>').join('');
+  csv=hd.join(',')+'\n'+body.map(a=>a.map((x,i)=>i?x.toFixed(3):x).join(',')).join('\n');
+  tornado();heat();
+}
+$('copy').onclick=()=>{const ok=()=>$('copied').textContent='Copiada. Montos en S/ millones.';const no=()=>{$('copied').textContent='No se pudo copiar; seleccione la tabla y cópiela.'};
+  try{navigator.clipboard.writeText(csv).then(ok,no)}catch(e){no()}};
+let tm;addEventListener('resize',()=>{clearTimeout(tm);tm=setTimeout(render,150)});
+sync();scenMark('Caso A');render();
+</script>
+</body>
+</html>
+
+</body></html>
